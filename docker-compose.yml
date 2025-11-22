@@ -1,0 +1,90 @@
+version: '3.8'
+
+services:
+  # --- Base de Datos ---
+  db:
+    image: postgres:15-alpine
+    container_name: naruto_db
+    environment:
+      POSTGRES_USER: naruto
+      POSTGRES_PASSWORD: password123
+      POSTGRES_DB: narutodb
+    ports:
+      - "5433:5432" # Puerto externo 5433 para evitar choques
+    networks:
+      - naruto-net
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # --- Microservicio 1: Ninjas ---
+  ninja-service:
+    build: ./ninja-service
+    container_name: api_ninjas
+    environment:
+      # CONFIGURACIÓN DIRECTA DE SPRING BOOT
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/narutodb
+      SPRING_DATASOURCE_USERNAME: naruto
+      SPRING_DATASOURCE_PASSWORD: password123
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    depends_on:
+      - db
+    networks:
+      - naruto-net
+
+  # --- Microservicio 2: Misiones ---
+  mision-service:
+    build: ./mision-service
+    container_name: api_misiones
+    environment:
+      # CONFIGURACIÓN DIRECTA DE SPRING BOOT
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/narutodb
+      SPRING_DATASOURCE_USERNAME: naruto
+      SPRING_DATASOURCE_PASSWORD: password123
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    depends_on:
+      - db
+    networks:
+      - naruto-net
+
+  # --- Microservicio 3: Asignaciones ---
+  asignacion-service:
+    build: ./asignacion-service
+    container_name: api_asignaciones
+    environment:
+      # CONFIGURACIÓN DIRECTA DE SPRING BOOT
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/narutodb
+      SPRING_DATASOURCE_USERNAME: naruto
+      SPRING_DATASOURCE_PASSWORD: password123
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      # URLs internas
+      NINJA_SERVICE_URL: http://ninja-service:8080
+      MISION_SERVICE_URL: http://mision-service:8080
+    depends_on:
+      - db
+    networks:
+      - naruto-net
+
+  # --- Frontend (Nginx) ---
+  frontend:
+    build: ./frontend
+    container_name: naruto_frontend
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - ninja-service
+      - mision-service
+      - asignacion-service
+    networks:
+      - naruto-net
+
+networks:
+  naruto-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
